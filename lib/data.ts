@@ -7,7 +7,7 @@ export const personal = {
   eyebrow: "Software Engineer · Dhaka, Bangladesh",
   intro:
     "I engineer end-to-end software systems for teams that can’t afford downtime — high-concurrency Python/FastAPI backends, responsive React/Next.js interfaces, PostgreSQL tuned for load, and zero-loss migrations.",
-  email: "24adib75@gmail.com",
+  email: "a2adib.life@gmail.com",
   phone: "+880 1877 555484",
   phoneHref: "tel:+8801877555484",
   github: "https://github.com/a2adib",
