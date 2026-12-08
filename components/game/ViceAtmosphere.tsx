@@ -15,9 +15,10 @@ interface Particle {
 
 export default function ViceAtmosphere() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const { overdriveMode } = useGame();
+  const { overdriveMode, viewMode } = useGame();
 
   useEffect(() => {
+    if (viewMode === "recruiter") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -65,7 +66,14 @@ export default function ViceAtmosphere() {
 
       // Mouse-reactive neon spotlight
       if (mouse.active) {
-        const glow = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, overdriveMode ? 360 : 260);
+        const glow = ctx.createRadialGradient(
+          mouse.x,
+          mouse.y,
+          0,
+          mouse.x,
+          mouse.y,
+          overdriveMode ? 360 : 260
+        );
         glow.addColorStop(0, overdriveMode ? "rgba(0, 240, 255, 0.14)" : "rgba(255, 46, 147, 0.09)");
         glow.addColorStop(0.5, "rgba(123, 44, 191, 0.04)");
         glow.addColorStop(1, "rgba(8, 6, 14, 0)");
@@ -131,7 +139,9 @@ export default function ViceAtmosphere() {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("mousemove", onMouseMove);
     };
-  }, [overdriveMode]);
+  }, [overdriveMode, viewMode]);
+
+  if (viewMode === "recruiter") return null;
 
   return (
     <canvas

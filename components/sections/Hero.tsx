@@ -1,8 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "framer-motion";
-import { ArrowDownRight, Crosshair, Download, Flame, Radio, Shield, UserCheck, Zap } from "lucide-react";
+import { useRef, useState } from "react";
+import { motion, useScroll, useTransform } from "framer-motion";
+import {
+  ArrowDownRight,
+  Crosshair,
+  Download,
+  Flame,
+  Radio,
+  Shield,
+  UserCheck,
+  Zap,
+} from "lucide-react";
 import { metrics, personal } from "@/lib/data";
 import { useGame } from "@/components/game/GameContext";
 
@@ -14,11 +23,21 @@ const STAT_META = [
 ];
 
 export default function Hero() {
-  const { setWheelOpen, playClick, triggerMission, addHeat, wantedLevel } = useGame();
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const { viewMode, setWheelOpen, playClick, triggerMission, addHeat, wantedLevel } = useGame();
   const [imgFailed, setImgFailed] = useState(false);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start start", "end start"],
+  });
+
+  const avatarY = useTransform(scrollYProgress, [0, 1], [0, 34]);
+  const avatarScale = useTransform(scrollYProgress, [0, 1], [1, 1.07]);
+
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (viewMode === "recruiter") return;
     const rect = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width - 0.5;
     const py = (e.clientY - rect.top) / rect.height - 0.5;
@@ -29,6 +48,7 @@ export default function Hero() {
 
   return (
     <section
+      ref={sectionRef}
       id="top"
       className="relative overflow-hidden border-b border-white/10 pt-8 pb-10 sm:pt-10 sm:pb-12"
     >
@@ -179,20 +199,24 @@ export default function Hero() {
           onMouseMove={handleMouseMove}
           onMouseLeave={resetTilt}
           style={{
-            transform: `perspective(1000px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
+            transform:
+              viewMode === "arcade"
+                ? `perspective(1000px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`
+                : undefined,
           }}
           className="clip-cut relative border border-white/15 bg-vice-panel/90 p-5 shadow-hud-panel backdrop-blur-xl transition-transform duration-150 ease-out sm:p-6"
         >
           <div className="absolute inset-x-0 top-0 h-[3px] bg-vice-sunset" />
 
-          {/* 3D Character Frame */}
+          {/* 3D Character Frame with Scroll-Linked Parallax */}
           <div className="relative mb-5 overflow-hidden border border-vice-pink/30 bg-vice-bg">
             <div className="relative aspect-[4/4.2] w-full overflow-hidden">
               {!imgFailed ? (
-                <img
+                <motion.img
                   src="/image.jpeg"
                   alt={`${personal.name} — GTA VI 3D Operator`}
                   onError={() => setImgFailed(true)}
+                  style={viewMode === "arcade" ? { y: avatarY, scale: avatarScale } : undefined}
                   className="h-full w-full object-cover object-[50%_14%] transition-transform duration-500 hover:scale-105"
                 />
               ) : (

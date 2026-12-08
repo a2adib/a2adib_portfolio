@@ -5,27 +5,81 @@ import { motion } from "framer-motion";
 import {
   Activity,
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Cpu,
   Database,
   Flame,
+  Info,
   Play,
   RotateCcw,
+  Server,
+  ShieldCheck,
   Zap,
 } from "lucide-react";
 import { backendAct } from "@/lib/data";
 import { useGame } from "@/components/game/GameContext";
 
+type ArchNodeId = "gateway" | "fastapi" | "redis" | "postgres";
+
+const ARCH_NODES: {
+  id: ArchNodeId;
+  label: string;
+  role: string;
+  metricSync: string;
+  metricAsync: string;
+  detail: string;
+}[] = [
+  {
+    id: "gateway",
+    label: "API Gateway",
+    role: "Ingress + Rate Limit",
+    metricSync: "12ms overhead",
+    metricAsync: "8ms edge route",
+    detail:
+      "Terminates TLS, validates JWT scopes, and absorbs flash-sale traffic spikes before requests reach application workers.",
+  },
+  {
+    id: "fastapi",
+    label: "FastAPI Workers",
+    role: "Async Event Loop",
+    metricSync: "Sync blocking (58 req/s)",
+    metricAsync: "Async non-blocking (185 req/s)",
+    detail:
+      "Refactored blocking SQLAlchemy sessions into AsyncSession pipelines with Python-side ledger aggregation — cutting multi-join reports by 35%.",
+  },
+  {
+    id: "redis",
+    label: "Redis Cache",
+    role: "Hot Report Layer",
+    metricSync: "Bypassed (cold miss)",
+    metricAsync: "480ms warm HIT",
+    detail:
+      "Caches station financial summaries with deterministic invalidation keys so repeated dashboard loads never stall PostgreSQL.",
+  },
+  {
+    id: "postgres",
+    label: "PostgreSQL + Alembic",
+    role: "ACID Ledger Store",
+    metricSync: "N+1 fan-out (~800ms)",
+    metricAsync: "Indexed + zero-drift",
+    detail:
+      "Eliminated N+1 queries with composite indexes and automated Alembic migrations for zero-downtime production rollouts.",
+  },
+];
+
 export default function BackendSystems() {
   const [asyncActive, setAsyncActive] = useState(false);
   const [redisActive, setRedisActive] = useState(false);
+  const [selectedNode, setSelectedNode] = useState<ArchNodeId>("fastapi");
   const [burstCount, setBurstCount] = useState(0);
   const [bursting, setBursting] = useState(false);
-  const { triggerMission, playClick } = useGame();
+  const { viewMode, triggerMission, playClick } = useGame();
 
   const handleDeployAsync = () => {
     playClick();
     setAsyncActive(true);
+    setSelectedNode("fastapi");
     if (redisActive) {
       triggerMission(
         "legacy-overdrive",
@@ -40,6 +94,7 @@ export default function BackendSystems() {
   const handleEngageRedis = () => {
     playClick();
     setRedisActive(true);
+    setSelectedNode("redis");
     triggerMission(
       "legacy-overdrive",
       "MISSION PASSED: OVERDRIVE",
@@ -78,6 +133,7 @@ export default function BackendSystems() {
   const latencyPercent = Math.round((currentLatency / 800) * 100);
   const throughput = redisActive ? 185 : asyncActive ? 120 : 58;
   const packetDuration = redisActive ? 0.55 : asyncActive ? 0.95 : 1.7;
+  const activeNodeInfo = ARCH_NODES.find((n) => n.id === selectedNode) ?? ARCH_NODES[1];
 
   return (
     <section id="act1" className="relative border-b border-white/10 py-12 sm:py-14">
@@ -148,13 +204,17 @@ export default function BackendSystems() {
           </div>
         </div>
 
-        {/* Live Animated Request Pipeline Visualizer */}
-        <div className="mb-6 overflow-hidden border border-white/15 bg-vice-panel/90 p-4 shadow-hud-panel">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+        {/* Interactive Clickable Architecture Node Map + Live Traffic Visualizer */}
+        <div className="mb-6 overflow-hidden border border-white/15 bg-vice-panel/90 p-5 shadow-hud-panel">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.14em]">
             <span className="flex items-center gap-2 text-vice-cyan">
               <Activity className="h-3.5 w-3.5" />
-              LIVE TRAFFIC SIMULATOR //{" "}
-              <strong className={redisActive ? "text-vice-green" : asyncActive ? "text-vice-gold" : "text-vice-red"}>
+              INTERACTIVE ARCHITECTURE TOPOLOGY //{" "}
+              <strong
+                className={
+                  redisActive ? "text-vice-green" : asyncActive ? "text-vice-gold" : "text-vice-red"
+                }
+              >
                 {redisActive
                   ? "ASYNC + REDIS OVERDRIVE"
                   : asyncActive
@@ -170,37 +230,122 @@ export default function BackendSystems() {
             </span>
           </div>
 
-          <div className="relative h-10 overflow-hidden border border-white/10 bg-vice-bg/95">
-            <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-[10px] uppercase tracking-[0.14em] text-vice-dim">
-              CLIENT BURST →
-            </div>
-            <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-[10px] uppercase tracking-[0.14em] text-vice-dim">
-              → POSTGRES / REDIS
-            </div>
+          {/* Clickable Architecture Nodes */}
+          <div className="grid gap-3 md:grid-cols-4">
+            {ARCH_NODES.map((node, idx) => {
+              const isSelected = selectedNode === node.id;
+              const isHot =
+                (node.id === "fastapi" && asyncActive) ||
+                (node.id === "redis" && redisActive) ||
+                (node.id === "postgres" && redisActive);
+              const Icon =
+                node.id === "gateway"
+                  ? ShieldCheck
+                  : node.id === "fastapi"
+                    ? Server
+                    : node.id === "redis"
+                      ? Zap
+                      : Database;
 
-            {/* Animated Request Packets */}
-            {Array.from({ length: bursting ? 14 : 5 }).map((_, i) => (
-              <motion.span
-                key={`${burstCount}-${i}-${redisActive}-${asyncActive}`}
-                initial={{ left: "12%", opacity: 0 }}
-                animate={{ left: "86%", opacity: [0, 1, 1, 0] }}
-                transition={{
-                  duration: packetDuration,
-                  delay: i * (bursting ? 0.06 : 0.35),
-                  repeat: bursting ? 0 : Infinity,
-                  ease: "linear",
-                }}
-                style={{ top: `${18 + (i % 3) * 26}%` }}
-                className={`absolute h-2 w-5 rounded-full ${
-                  redisActive
-                    ? "bg-vice-cyan shadow-neon-cyan"
-                    : asyncActive
-                      ? "bg-vice-gold"
-                      : "bg-vice-red shadow-neon-pink"
-                }`}
-              />
-            ))}
+              return (
+                <div key={node.id} className="relative flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setSelectedNode(node.id);
+                    }}
+                    className={`w-full rounded-lg border p-3.5 text-left transition ${
+                      isSelected
+                        ? "border-vice-cyan bg-vice-elevated shadow-neon-cyan"
+                        : isHot
+                          ? "border-vice-green/40 bg-vice-bg/90 hover:border-vice-cyan/60"
+                          : "border-white/10 bg-vice-bg/80 hover:border-white/30"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 font-mono text-xs font-bold text-white">
+                        <Icon
+                          className={`h-3.5 w-3.5 ${
+                            isHot ? "text-vice-green" : isSelected ? "text-vice-cyan" : "text-vice-pink"
+                          }`}
+                        />
+                        {node.label}
+                      </span>
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          node.id === "redis" && !redisActive
+                            ? "bg-white/20"
+                            : isHot
+                              ? "animate-pulse bg-vice-green"
+                              : "bg-vice-gold"
+                        }`}
+                      />
+                    </div>
+                    <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.12em] text-vice-dim">
+                      {node.role}
+                    </p>
+                    <p
+                      className={`mt-2 font-mono text-[11px] font-semibold ${
+                        isHot ? "text-vice-cyan" : "text-vice-muted"
+                      }`}
+                    >
+                      {asyncActive || redisActive ? node.metricAsync : node.metricSync}
+                    </p>
+                  </button>
+
+                  {idx < ARCH_NODES.length - 1 && (
+                    <ArrowRight className="mx-1 hidden h-4 w-4 shrink-0 text-vice-dim md:block" />
+                  )}
+                </div>
+              );
+            })}
           </div>
+
+          {/* Node Trade-Off Inspector */}
+          <div className="mt-3 flex items-start gap-2.5 border border-white/10 bg-black/40 px-4 py-3 text-xs text-vice-muted">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-vice-cyan" />
+            <div>
+              <span className="font-mono font-bold uppercase tracking-[0.12em] text-white">
+                {activeNodeInfo.label}:{" "}
+              </span>
+              <span>{activeNodeInfo.detail}</span>
+            </div>
+          </div>
+
+          {/* Animated Request Packet Track (hidden in Recruiter View for zero distraction) */}
+          {viewMode === "arcade" && (
+            <div className="relative mt-4 h-10 overflow-hidden border border-white/10 bg-vice-bg/95">
+              <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-[10px] uppercase tracking-[0.14em] text-vice-dim">
+                CLIENT BURST →
+              </div>
+              <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-[10px] uppercase tracking-[0.14em] text-vice-dim">
+                {redisActive ? "→ REDIS HIT (480MS)" : "→ POSTGRES DB"}
+              </div>
+
+              {Array.from({ length: bursting ? 14 : 5 }).map((_, i) => (
+                <motion.span
+                  key={`${burstCount}-${i}-${redisActive}-${asyncActive}`}
+                  initial={{ left: "12%", opacity: 0 }}
+                  animate={{ left: "86%", opacity: [0, 1, 1, 0] }}
+                  transition={{
+                    duration: packetDuration,
+                    delay: i * (bursting ? 0.06 : 0.35),
+                    repeat: bursting ? 0 : Infinity,
+                    ease: "linear",
+                  }}
+                  style={{ top: `${18 + (i % 3) * 26}%` }}
+                  className={`absolute h-2 w-5 rounded-full ${
+                    redisActive
+                      ? "bg-vice-cyan shadow-neon-cyan"
+                      : asyncActive
+                        ? "bg-vice-gold"
+                        : "bg-vice-red shadow-neon-pink"
+                  }`}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Main Tactical Grid */}

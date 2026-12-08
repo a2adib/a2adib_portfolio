@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 export type DistrictId = "top" | "act1" | "act2" | "act3" | "act4" | "contact";
+export type ViewMode = "arcade" | "recruiter";
 
 export interface MissionToast {
   id: number;
@@ -16,11 +17,14 @@ interface GameContextValue {
   wantedLevel: number;
   respect: number;
   activeDistrict: DistrictId;
+  viewMode: ViewMode;
   wheelOpen: boolean;
   sfxEnabled: boolean;
   overdriveMode: boolean;
   completedMissions: string[];
   toast: MissionToast | null;
+  setViewMode: (mode: ViewMode) => void;
+  toggleViewMode: () => void;
   setWheelOpen: React.Dispatch<React.SetStateAction<boolean>>;
   toggleSfx: () => void;
   toggleOverdrive: () => void;
@@ -35,6 +39,8 @@ interface GameContextValue {
     tone?: "gold" | "cyan" | "pink"
   ) => void;
   playClick: () => void;
+  playCartridgeSnap: () => void;
+  playBountyToggle: (selected: boolean) => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -52,6 +58,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [wantedLevel, setWantedLevel] = useState(1);
   const [respect, setRespect] = useState(1250);
   const [activeDistrict, setActiveDistrict] = useState<DistrictId>("top");
+  const [viewMode, setViewModeState] = useState<ViewMode>("arcade");
   const [wheelOpen, setWheelOpen] = useState(false);
   const [sfxEnabled, setSfxEnabled] = useState(false);
   const [overdriveMode, setOverdriveMode] = useState(false);
@@ -99,6 +106,17 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     playTone([520, 740], 0.06, "square");
   }, [playTone]);
 
+  const playCartridgeSnap = useCallback(() => {
+    playTone([220, 330, 587.33], 0.08, "triangle");
+  }, [playTone]);
+
+  const playBountyToggle = useCallback(
+    (selected: boolean) => {
+      playTone(selected ? [440, 660] : [360, 260], 0.07, "sine");
+    },
+    [playTone]
+  );
+
   const toggleSfx = useCallback(() => {
     setSfxEnabled((prev) => !prev);
   }, []);
@@ -136,6 +154,26 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     },
     [playTone]
   );
+
+  const setViewMode = useCallback(
+    (mode: ViewMode) => {
+      setViewModeState(mode);
+      playTone(mode === "recruiter" ? [660, 880] : [440, 554, 659], 0.08, "triangle");
+      showToast(
+        mode === "recruiter" ? "RECRUITER VIEW ACTIVE" : "ARCADE MODE ENGAGED",
+        mode === "recruiter"
+          ? "Flattened animations for fast project & CV scanning"
+          : "Full Vice City HUD, cartridges & interactive effects",
+        mode === "recruiter" ? "FAST SCAN" : "PLAYABLE",
+        mode === "recruiter" ? "cyan" : "pink"
+      );
+    },
+    [playTone, showToast]
+  );
+
+  const toggleViewMode = useCallback(() => {
+    setViewMode(viewMode === "arcade" ? "recruiter" : "arcade");
+  }, [viewMode, setViewMode]);
 
   const triggerMission = useCallback(
     (
@@ -238,11 +276,14 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         wantedLevel,
         respect,
         activeDistrict,
+        viewMode,
         wheelOpen,
         sfxEnabled,
         overdriveMode,
         completedMissions,
         toast,
+        setViewMode,
+        toggleViewMode,
         setWheelOpen,
         toggleSfx,
         toggleOverdrive,
@@ -251,6 +292,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         addRespect,
         triggerMission,
         playClick,
+        playCartridgeSnap,
+        playBountyToggle,
       }}
     >
       {children}
